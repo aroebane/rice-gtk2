@@ -1,0 +1,8 @@
+rice-gtk2 is distributed under GPL-3.0-or-later (see LICENSE).
+
+Dependencies, linked and not bundled:
+
+  rice-colors  GPL-3.0-or-later
+  rice-ini     GPL-3.0-or-later
+  rice-design  GPL-3.0-or-later
+  GTK 2        LGPL-2.0-or-later (as the 2.24.33 source file headers state it)
