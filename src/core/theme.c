@@ -1245,8 +1245,16 @@ static void put_state(GString *s, const char *prop, const char *state, rg_color 
     g_string_append_printf(s, "  %s[%s] = \"%s\"\n", prop, state, h);
 }
 
-static void put_style(
-    GString *s, const rg_theme *t, gboolean engine, const char *name, rg_color fill, rg_color base)
+/* `extra_y` is added to the style's vertical thickness: the room a widget gets above and below its
+ * content (a button gets the same from GtkButton::inner-border, a menu item has no such property).
+ */
+static void put_style(GString *s,
+                      const rg_theme *t,
+                      gboolean engine,
+                      const char *name,
+                      rg_color fill,
+                      rg_color base,
+                      int extra_y)
 {
     rg_color txt = t->text;
     g_string_append_printf(s, "style \"%s\" {\n", name);
@@ -1273,7 +1281,7 @@ static void put_style(
     g_string_append_printf(s,
                            "  xthickness = %d\n  ythickness = %d\n%s}\n",
                            t->shape.border_width + 1,
-                           t->shape.border_width + 1,
+                           t->shape.border_width + 1 + extra_y,
                            engine ? "  engine \"rice\" { }\n" : "");
 }
 
@@ -1309,10 +1317,19 @@ char *rg_build_gtkrc_ex(const rg_theme *t, gboolean engine)
     rg_hex(t->negative, h);
     g_string_append_printf(s, "\\nerror_color:%s\"\n\n", h);
 
-    put_style(s, t, engine, "rice", t->window, t->base);
-    put_style(s, t, engine, "rice-button", t->button, t->base);
-    put_style(s, t, engine, "rice-entry", t->base, t->base);
-    put_style(s, t, engine, "rice-tooltip", t->button, t->button);
+    put_style(s, t, engine, "rice", t->window, t->base, 0);
+    put_style(s, t, engine, "rice-button", t->button, t->base, 0);
+    put_style(s, t, engine, "rice-entry", t->base, t->base, 0);
+    put_style(s, t, engine, "rice-tooltip", t->button, t->button, 0);
+    /* A menu row is as tall as a button: the vertical room a button gets from its inner border and
+     * its focus line (a menu item has neither property). */
+    put_style(s,
+              t,
+              engine,
+              "rice-menuitem",
+              t->button,
+              t->base,
+              t->shape.padding / 2 + t->shape.focus_width + t->shape.focus_offset);
     g_string_append_printf(
         s,
         "style \"rice-props\" {\n"
@@ -1368,6 +1385,8 @@ char *rg_build_gtkrc_ex(const rg_theme *t, gboolean engine)
                     "class \"GtkTreeView\" style \"rice-entry\"\n"
                     "class \"GtkTextView\" style \"rice-entry\"\n"
                     "widget_class \"*<GtkMenu>*\" style \"rice-button\"\n"
+                    "widget_class \"*<GtkMenuItem>*\" style \"rice-menuitem\"\n"
+                    "widget_class \"*<GtkSeparatorMenuItem>*\" style \"rice-button\"\n"
                     "widget \"gtk-tooltip*\" style \"rice-tooltip\"\n"
                     "widget_class \"*<GtkNotebook>*<GtkButton>\" style \"rice-button\"\n");
     return g_string_free(s, FALSE);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../src/core/elements.h"
@@ -35,6 +36,36 @@ static void test_fallback(void)
     char *rc = rg_build_gtkrc_ex(t, FALSE);
     g_assert_null(strstr(rc, "engine "));
     g_assert_nonnull(strstr(rc, "style \"rice-button\""));
+    g_free(rc);
+    rg_theme_free(t);
+}
+
+/* The ythickness a named rc style sets, or -1 when the style is absent. */
+static int style_ythickness(const char *rc, const char *name)
+{
+    char *head = g_strdup_printf("style \"%s\" {", name);
+    const char *at = strstr(rc, head);
+    g_free(head);
+    if (!at)
+        return -1;
+    const char *y = strstr(at, "ythickness = ");
+    return y ? atoi(y + strlen("ythickness = ")) : -1;
+}
+
+/* A menu row is as tall as a button: it gets the room a button's inner border and focus line give,
+ * from the same shape numbers, and a separator keeps the plain style. */
+static void test_menu_item_room(void)
+{
+    g_setenv("RICE_GTK2_CONFIG", "/nonexistent/gtk2.conf", TRUE);
+    rg_theme *t = rg_theme_load(NULL);
+    char *rc = rg_build_gtkrc(t);
+    const rg_shape *sh = &t->shape;
+    g_assert_cmpint(style_ythickness(rc, "rice-button"), ==, sh->border_width + 1);
+    g_assert_cmpint(style_ythickness(rc, "rice-menuitem"),
+                    ==,
+                    sh->border_width + 1 + sh->padding / 2 + sh->focus_width + sh->focus_offset);
+    g_assert_nonnull(strstr(rc, "widget_class \"*<GtkMenuItem>*\" style \"rice-menuitem\""));
+    g_assert_nonnull(strstr(rc, "widget_class \"*<GtkSeparatorMenuItem>*\" style \"rice-button\""));
     g_free(rc);
     rg_theme_free(t);
 }
@@ -298,6 +329,7 @@ int main(int argc, char **argv)
     g_test_add_func("/theme/defaults", test_defaults);
     g_test_add_func("/theme/rc", test_rc);
     g_test_add_func("/theme/fallback", test_fallback);
+    g_test_add_func("/theme/menu-item-room", test_menu_item_room);
     g_test_add_func("/theme/export-env", test_export_env);
     g_test_add_func("/theme/contrast", test_contrast);
     g_test_add_func("/knobs/defaults", test_knob_defaults);
